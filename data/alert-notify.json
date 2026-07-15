@@ -3,17 +3,20 @@
     "email": {
       "enabled": true,
       "available": true,
-      "senderEmail": "smihir951@gmail.com",
-      "appPassword": "pqjphipcthstegki",
+      "senderEmail": "tirthkuchara@gmail.com",
+      "appPassword": "ogbltdwmyunovons",
       "recipients": [
-        "palneha1912@gmail.com"
+        "palneha1912@gmail.com",
+        "smihir951@gmail.com"
       ],
       "events": {
+        "fire-detected": true,
+        "smoke-detected": true,
         "unknown-face-detected": false,
         "blacklisted-person": false,
         "unauthorized-person": false,
         "vip-person": false,
-        "known-face-recognized": true
+        "known-face-recognized": false
       }
     },
     "whatsapp": {
@@ -21,11 +24,13 @@
       "available": false,
       "recipients": [],
       "events": {
+        "fire-detected": true,
+        "smoke-detected": true,
         "unknown-face-detected": false,
         "blacklisted-person": false,
         "unauthorized-person": false,
         "vip-person": false,
-        "known-face-recognized": true
+        "known-face-recognized": false
       }
     },
     "telegram": {
@@ -33,13 +38,15 @@
       "available": false,
       "recipients": [],
       "events": {
+        "fire-detected": true,
+        "smoke-detected": true,
         "unknown-face-detected": false,
         "blacklisted-person": false,
         "unauthorized-person": false,
         "vip-person": false,
-        "known-face-recognized": true
+        "known-face-recognized": false
       }
     }
   },
-  "updatedAt": "2026-07-13T05:57:05.221Z"
+  "updatedAt": "2026-07-15T12:15:08.069Z"
 }

@@ -118,11 +118,15 @@ function renderSources() {
   ).join('');
 }
 
+function getLiveController(detSlug = document.body.dataset.detectionSlug) {
+  if (detSlug === 'person') return window.PersonLive || null;
+  if (detSlug === 'face') return window.FaceLive || null;
+  if (detSlug === 'fire-smoke') return window.FireLive || null;
+  return null;
+}
+
 function isCameraStreaming(camId) {
-  const detSlug = document.body.dataset.detectionSlug;
-  if (detSlug === 'person') return window.PersonLive?.isStreamActive?.(camId) || false;
-  if (detSlug === 'face') return window.FaceLive?.isStreamActive?.(camId) || false;
-  return false;
+  return Boolean(getLiveController()?.isStreamActive?.(camId));
 }
 
 function renderCameraTile(cam) {
@@ -130,9 +134,9 @@ function renderCameraTile(cam) {
   const detSlug = document.body.dataset.detectionSlug;
   const isPersonTab = detSlug === 'person';
   const isFaceTab = detSlug === 'face';
-  const isDetTab = isPersonTab || isFaceTab;
-  const selected = (isPersonTab && window.PersonLive?.getSelectedCameraId?.() === cam.id)
-    || (isFaceTab && window.FaceLive?.getSelectedCameraId?.() === cam.id);
+  const isFireTab = detSlug === 'fire-smoke';
+  const isDetTab = isPersonTab || isFaceTab || isFireTab;
+  const selected = getLiveController(detSlug)?.getSelectedCameraId?.() === cam.id;
   const streaming = isCameraStreaming(cam.id);
   const clickable = isDetTab ? canSelectCameraForDetection() : canOpenLiveView();
   const hint = !clickable
@@ -393,16 +397,10 @@ function renderModal() {
 
 function navigateToCamera(id) {
   const detSlug = document.body.dataset.detectionSlug;
-  if (detSlug === 'person' || detSlug === 'face') {
+  const live = getLiveController(detSlug);
+  if (live) {
     if (!canSelectCameraForDetection()) return;
-    if (detSlug === 'person' && window.PersonLive?.selectCamera) {
-      window.PersonLive.selectCamera(id);
-      return;
-    }
-    if (detSlug === 'face' && window.FaceLive?.selectCamera) {
-      window.FaceLive.selectCamera(id);
-      return;
-    }
+    live.selectCamera?.(id);
     return;
   }
   if (!canOpenLiveView()) return;
@@ -410,8 +408,7 @@ function navigateToCamera(id) {
 }
 
 async function handleToggleStream(id) {
-  const detSlug = document.body.dataset.detectionSlug;
-  const live = detSlug === 'person' ? window.PersonLive : detSlug === 'face' ? window.FaceLive : null;
+  const live = getLiveController();
   if (!live) return;
 
   if (live.isStreamActive?.(id)) {
@@ -558,7 +555,11 @@ async function startAllStreams() {
 
   try {
     const detSlug = document.body.dataset.detectionSlug;
-    const endpoint = detSlug === 'face' ? '/api/detection/face/start-all' : '/api/detection/person/start-all';
+    const endpoint = detSlug === 'face'
+      ? '/api/detection/face/start-all'
+      : detSlug === 'fire-smoke'
+        ? '/api/detection/fire-smoke/start-all'
+        : '/api/detection/person/start-all';
     const res = await fetch(sessionUrl(endpoint), { method: 'POST' });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Start all failed');
@@ -575,13 +576,10 @@ async function startAllStreams() {
 
     if (window.DetectionTab?.reload) window.DetectionTab.reload();
     const first = cameras[0]?.id;
-    if (first && detSlug === 'person' && window.PersonLive?.selectCamera) {
-      await window.PersonLive.selectCamera(first);
-      await window.PersonLive.startStream?.(first);
-    }
-    if (first && detSlug === 'face' && window.FaceLive?.selectCamera) {
-      await window.FaceLive.selectCamera(first);
-      await window.FaceLive.startStream?.(first);
+    const live = getLiveController(detSlug);
+    if (first && live?.selectCamera) {
+      await live.selectCamera(first);
+      await live.startStream?.(first);
     }
   } catch (err) {
     if (prog) prog.textContent = '';
@@ -728,11 +726,15 @@ async function handleDelete(e) {
   if (!id || !window.confirm('Remove this camera from the system?')) return;
 
   const isActiveCamera = window.PersonLive?.getSelectedCameraId?.() === id
+    || window.FireLive?.getSelectedCameraId?.() === id
     || window.FaceLive?.getSelectedCameraId?.() === id;
   if (isActiveCamera) {
     try {
       if (window.PersonLive?.getSelectedCameraId?.() === id) {
         await fetch(sessionUrl(`/api/detection/person/live/${encodeURIComponent(id)}/stop`), { method: 'POST' });
+      }
+      if (window.FireLive?.getSelectedCameraId?.() === id) {
+        await fetch(sessionUrl(`/api/detection/fire-smoke/live/${encodeURIComponent(id)}/stop`), { method: 'POST' });
       }
       if (window.FaceLive?.getSelectedCameraId?.() === id) {
         await fetch(sessionUrl(`/api/detection/face/live/${encodeURIComponent(id)}/stop`), { method: 'POST' });
@@ -752,6 +754,9 @@ async function handleDelete(e) {
 
   if (isActiveCamera && window.PersonLive?.clearCamera) {
     window.PersonLive.clearCamera();
+  }
+  if (isActiveCamera && window.FireLive?.clearCamera) {
+    window.FireLive.clearCamera();
   }
   if (isActiveCamera && window.FaceLive?.clearCamera) {
     window.FaceLive.clearCamera();
@@ -902,11 +907,9 @@ async function saveCamera() {
       }
     }
     if (window.DetectionTab?.reload) await window.DetectionTab.reload();
-    if (detSlug === 'person' && savedId && window.PersonLive?.selectCamera) {
-      await window.PersonLive.selectCamera(savedId);
-    }
-    if (detSlug === 'face' && savedId && window.FaceLive?.selectCamera) {
-      await window.FaceLive.selectCamera(savedId);
+    const live = getLiveController(detSlug);
+    if (savedId && live?.selectCamera) {
+      await live.selectCamera(savedId);
     }
   } catch {
     showToast('Failed to save camera');
@@ -933,7 +936,7 @@ async function ensureRoleLoaded() {
 async function initCameraManagement() {
   if (!document.getElementById('cameraManagement')) return;
   const detSlug = document.body.dataset.detectionSlug;
-  if (detSlug === 'fire-smoke' || detSlug === 'safety') return;
+  if (detSlug === 'safety') return;
   document.addEventListener('keydown', onModalKeydown);
   await ensureRoleLoaded();
   await loadCameras();

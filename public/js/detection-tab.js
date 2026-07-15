@@ -16,12 +16,28 @@ let faceEventsCategory = localStorage.getItem('detFaceEventsCategory') || 'line'
 let lastRenderedEventsSig = null;
 
 function eventsSignature(events) {
-  return (events || []).map((e) => e.id).join('|');
+  const cam = getActiveDetectionCameraId() || 'all';
+  return `${cam}|${(events || []).map((e) => e.id).join('|')}`;
+}
+
+function getActiveDetectionCameraId() {
+  if (isPersonTab && window.PersonLive?.getSelectedCameraId) {
+    return window.PersonLive.getSelectedCameraId() || payload?.state?.activeCameraId || null;
+  }
+  if (isFireTab && window.FireLive?.getSelectedCameraId) {
+    return window.FireLive.getSelectedCameraId() || payload?.state?.activeCameraId || null;
+  }
+  if (isFaceTab && window.FaceLive?.getSelectedCameraId) {
+    return window.FaceLive.getSelectedCameraId() || payload?.state?.activeCameraId || null;
+  }
+  return payload?.state?.activeCameraId || null;
 }
 
 const isPersonTab = slug === 'person';
+const isFireTab = slug === 'fire-smoke';
 const isFaceTab = slug === 'face';
-const isSubscriptionGatedTab = slug === 'fire-smoke' || slug === 'safety';
+const isSubscriptionGatedTab = slug === 'safety';
+const isLiveDetectionTab = isPersonTab || isFireTab || isFaceTab;
 
 const SUBSCRIPTION_COPY = {
   'fire-smoke': {
@@ -108,7 +124,7 @@ function subscriptionIcon(kind) {
 }
 
 function hideDetectionWorkspaces() {
-  ['cameraManagement', 'personLiveRoot', 'faceLiveRoot', 'faceModuleRoot'].forEach((id) => {
+  ['cameraManagement', 'personLiveRoot', 'fireLiveRoot', 'faceLiveRoot', 'faceModuleRoot'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.hidden = true;
@@ -424,6 +440,16 @@ function sortEventsNewestFirst(events) {
 
 function getFilteredEvents() {
   let events = sortEventsNewestFirst(payload?.events || []);
+  // Person / Fire / Face: show only the selected camera's events.
+  if (isPersonTab || isFireTab || isFaceTab) {
+    const cameraId = getActiveDetectionCameraId();
+    if (cameraId) {
+      events = events.filter((e) => {
+        if (!e?.cameraId) return false;
+        return String(e.cameraId) === String(cameraId);
+      });
+    }
+  }
   if (isFaceTab) {
     if (faceEventsCategory === 'line') {
       events = events.filter((e) => isLineCrossedEvent(e));
@@ -484,6 +510,10 @@ function updateEventCountLabel() {
     sub.textContent = shown
       ? `${shown} of ${all.length} event${all.length === 1 ? '' : 's'} match`
       : `No matches in ${all.length} event${all.length === 1 ? '' : 's'}`;
+  } else if ((isPersonTab || isFireTab || isFaceTab) && getActiveDetectionCameraId()) {
+    sub.textContent = shown
+      ? `${shown} event${shown === 1 ? '' : 's'} for this camera`
+      : 'No detection events for this camera yet';
   } else {
     sub.textContent = all.length
       ? `${all.length} detection event${all.length === 1 ? '' : 's'}`
@@ -504,14 +534,20 @@ function formatEventConfidencePct(event) {
   return Math.max(1, Math.min(100, Math.round(c * 100)));
 }
 
+function isNormalizedBbox(box) {
+  return Array.isArray(box)
+    && box.length >= 4
+    && box.every((v) => Number.isFinite(Number(v)) && Number(v) <= 1.05);
+}
+
 function renderEventCard(e) {
   // Server already crops person events to bbox. Client crop only if full-frame slipped through.
+  // Never client-crop pixel-coordinate boxes (fire board returns pixels) — that made black cards.
   const needsClientCrop = ENABLE_EVENT_CROP
     && !e.snapshotAnnotated
     && !e.snapshotCropped
     && e.snapshotFullFrame
-    && e.bbox
-    && e.bbox.length >= 4;
+    && isNormalizedBbox(e.bbox);
   const bboxAttr = needsClientCrop ? ` data-bbox="${esc(JSON.stringify(e.bbox))}"` : '';
   const cropClass = needsClientCrop ? ' has-bbox-crop' : '';
   const sev = String(e.severity || '').toLowerCase();
@@ -558,7 +594,9 @@ function renderEventCard(e) {
                 ? 'Line crossed'
                 : (e.label === 'face'
                   ? (e.isKnown ? 'Recognized face' : 'Face recognition')
-                  : (e.label || 'person')))}</dd>
+                  : (e.label === 'fire' ? 'Fire'
+                    : (e.label === 'smoke' ? 'Smoke'
+                      : (e.label || 'person')))))}</dd>
             </div>
             <div class="ov-det-event-meta-row">
               <dt>Camera</dt>
@@ -605,8 +643,8 @@ function renderEventCards(events) {
           </svg>
         </div>
         <div>
-          <p style="font-size:14px;font-weight:600;color:var(--color-text-primary);margin:0 0 4px">No detection events yet</p>
-          <p style="font-size:12px;color:var(--color-text-secondary);margin:0">${isFaceTab ? 'Start face recognition to record detection photos' : 'Start detection to begin recording person events'}</p>
+          <p style="font-size:14px;font-weight:600;color:var(--color-text-primary);margin:0 0 4px">${getActiveDetectionCameraId() ? 'No events for this camera yet' : 'No detection events yet'}</p>
+          <p style="font-size:12px;color:var(--color-text-secondary);margin:0">${isFaceTab ? 'Start face recognition to record detection photos' : isFireTab ? 'Start fire & smoke detection to record alert events' : 'Start detection to begin recording person events'}</p>
         </div>
       </div>`;
   }
@@ -657,17 +695,23 @@ function detectionEventDisplayTitle(event) {
     if (isLineCrossedEvent(event)) return event.title || 'Line Crossed';
     return event.title || event.eventType || 'Face recognition';
   }
+  if (event.label === 'fire') return event.title || 'Fire Detected';
+  if (event.label === 'smoke') return event.title || 'Smoke Detected';
   return event.eventType || event.title || 'Person Detected';
 }
 
 function detectionEventIdentityLabel(event) {
-  return event.label === 'face' ? 'Person' : 'Track ID';
+  if (event.label === 'face') return 'Person';
+  if (event.label === 'fire' || event.label === 'smoke') return 'Alert';
+  return 'Track ID';
 }
 
 function detectionEventIdentityValue(event) {
   if (event.label === 'face') {
     return event.personName || (event.isKnown ? 'Known' : 'Unknown');
   }
+  if (event.label === 'fire') return 'Fire';
+  if (event.label === 'smoke') return 'Smoke';
   return event.trackingId != null ? `#${event.trackingId}` : '—';
 }
 
@@ -680,15 +724,18 @@ function detectionEventImageBadge(event) {
   return '';
 }
 
-function detectionEventBadgeClass(event) {
-  if (event.label === 'face') return event.isKnown ? 'is-known' : 'is-unknown';
-  return 'is-person';
-}
-
 function detectionEventTypeLabel(event) {
   if (event.label === 'face') return 'Face Detection';
   if (event.label === 'person') return 'Person Detection';
+  if (event.label === 'fire') return 'Fire Detection';
+  if (event.label === 'smoke') return 'Smoke Detection';
   return esc(event.label || 'Detection');
+}
+
+function detectionEventBadgeClass(event) {
+  if (event.label === 'face') return event.isKnown ? 'is-known' : 'is-unknown';
+  if (event.label === 'fire' || event.label === 'smoke') return 'is-fire';
+  return 'is-person';
 }
 
 function detectionEventConfidenceLabel(event) {
@@ -735,7 +782,9 @@ function renderDetectionEventProDialog(event, eventId) {
   const badgeClass = detectionEventBadgeClass(event);
   const bbox = resolveEventBbox(event);
   const bboxAttr = shouldProEventCrop(event) ? ` data-bbox="${esc(JSON.stringify(bbox))}"` : '';
-  const proClass = event.label === 'person' ? ' ov-face-event-pro--person' : '';
+  const proClass = event.label === 'person'
+    ? ' ov-face-event-pro--person'
+    : (event.label === 'fire' || event.label === 'smoke' ? ' ov-face-event-pro--fire' : '');
   const showImgBadge = Boolean(badge);
 
   return `
@@ -1129,8 +1178,8 @@ function renderEventsTable() {
           </svg>
         </div>
         <div>
-          <p style="font-size:14px;font-weight:600;color:var(--color-text-primary);margin:0 0 4px">No detection events yet</p>
-          <p style="font-size:12px;color:var(--color-text-secondary);margin:0">${isFaceTab ? 'Start face recognition to record detection photos' : 'Start detection to begin recording person events'}</p>
+          <p style="font-size:14px;font-weight:600;color:var(--color-text-primary);margin:0 0 4px">${getActiveDetectionCameraId() ? 'No events for this camera yet' : 'No detection events yet'}</p>
+          <p style="font-size:12px;color:var(--color-text-secondary);margin:0">${isFaceTab ? 'Start face recognition to record detection photos' : isFireTab ? 'Start fire & smoke detection to record alert events' : 'Start detection to begin recording person events'}</p>
         </div>
       </div>`;
   }
@@ -1269,11 +1318,46 @@ function renderFaceEventsCategoryTabs() {
         </div>`;
 }
 
+function getFilteredFireLogs() {
+  const logs = payload?.logs || [];
+  const cameraId = getActiveDetectionCameraId();
+  return logs
+    .map((entry) => {
+      if (entry && typeof entry === 'object') return entry;
+      return { text: String(entry || ''), cameraId: null };
+    })
+    .filter((entry) => {
+      if (!cameraId) return true;
+      if (!entry.cameraId) return true;
+      return String(entry.cameraId) === String(cameraId);
+    });
+}
+
+function logLineText(entry) {
+  if (!entry) return '';
+  return typeof entry === 'string' ? entry : (entry.text || '');
+}
+
+function renderFireActivityLogs() {
+  if (!isFireTab) return '';
+  const logs = getFilteredFireLogs();
+  return `
+        <div class="ov-merged-divider" aria-hidden="true"></div>
+        <section class="ov-det-section" id="detFireLogsSection">
+          <h3 class="ov-det-section-title">Fire & smoke activity log</h3>
+          <div class="ov-det-logs">${logs.length
+    ? logs.map((line) => `<div class="ov-det-log-line">${esc(logLineText(line))}</div>`).join('')
+    : '<div class="ov-det-log-line ov-det-empty">Detection logs for this camera appear here when fire or smoke is detected.</div>'}</div>
+        </section>`;
+}
+
 function renderEventsCard() {
-  const events = payload?.events || [];
-  const eventCountLabel = events.length
-    ? `${events.length} detection event${events.length === 1 ? '' : 's'}`
-    : 'No detection events yet';
+  const filtered = getFilteredEvents();
+  const eventCountLabel = filtered.length
+    ? `${filtered.length} event${filtered.length === 1 ? '' : 's'} for this camera`
+    : (getActiveDetectionCameraId()
+      ? 'No detection events for this camera yet'
+      : 'No detection events yet');
 
   return `
     <article class="ov-card ov-det-events">
@@ -1300,6 +1384,7 @@ function renderEventsCard() {
           <div id="detEventsGalleryHost">${eventsView === 'table' ? renderEventsTable() : renderEventCards(getDisplayedEvents())}</div>
           ${eventsView !== 'table' ? renderEventsLightbox() : ''}
         </div>
+        ${renderFireActivityLogs()}
       </div>
       <div class="ov-merged-accent" aria-hidden="true"></div>
     </article>`;
@@ -1317,7 +1402,7 @@ function renderModelCard() {
 
   root.innerHTML = renderEventsCard();
 
-  if (!isPersonTab) wireModelEvents();
+  if (!isPersonTab && !isFireTab) wireModelEvents();
   wireGalleryEvents();
   wireEventsViewControls();
   updateEventCountLabel();
@@ -1854,6 +1939,9 @@ async function loadDetectionTab() {
     if (isPersonTab && window.PersonLive?.initFromPayload) {
       await window.PersonLive.initFromPayload(payload);
     }
+    if (isFireTab && window.FireLive?.initFromPayload) {
+      await window.FireLive.initFromPayload(payload);
+    }
     if (isFaceTab && window.FaceLive?.initFromPayload) {
       await window.FaceLive.initFromPayload(payload);
     }
@@ -1880,6 +1968,27 @@ function prependEvents(newEvents, nextPayload) {
     ]);
     payload = { ...payload, events: merged };
   }
+  refreshFireActivityLogs();
+  refreshEventsGallery();
+  updateEventCountLabel();
+  wireGalleryEvents();
+}
+
+function refreshFireActivityLogs() {
+  if (!isFireTab) return;
+  const logsHost = document.querySelector('#detFireLogsSection .ov-det-logs');
+  if (!logsHost || !payload) return;
+  const logs = getFilteredFireLogs();
+  logsHost.innerHTML = logs.length
+    ? logs.map((line) => `<div class="ov-det-log-line">${esc(logLineText(line))}</div>`).join('')
+    : '<div class="ov-det-log-line ov-det-empty">Detection logs for this camera appear here when fire or smoke is detected.</div>';
+}
+
+function onCameraChanged() {
+  lastRenderedEventsSig = null;
+  eventsVisibleLimit = 24;
+  eventsTablePage = 1;
+  refreshFireActivityLogs();
   refreshEventsGallery();
   updateEventCountLabel();
   wireGalleryEvents();
@@ -1889,6 +1998,7 @@ function refreshEventsOnly(nextPayload) {
   if (!nextPayload) return;
   payload = nextPayload;
   if (payload.events) payload.events = sortEventsNewestFirst(payload.events);
+  refreshFireActivityLogs();
   // Skip a full gallery rebuild (which reloads every image and causes visible
   // flicker) unless the actual set of events changed.
   const sig = eventsSignature(payload.events);
@@ -1902,11 +2012,11 @@ function refreshEventsOnly(nextPayload) {
 }
 
 function connectDashEventWs() {
-  if ((!isPersonTab && !isFaceTab) || dashEventWs) return;
+  if (!isLiveDetectionTab || dashEventWs) return;
   try {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const sid = sessionStorage.getItem('atomoSessionId');
-    const wsSlug = isFaceTab ? 'face' : 'person';
+    const wsSlug = isFaceTab ? 'face' : (isFireTab ? 'fire-smoke' : 'person');
     const q = sid ? `?slug=${wsSlug}&sessionId=${encodeURIComponent(sid)}` : `?slug=${wsSlug}`;
     dashEventWs = new WebSocket(`${proto}//${window.location.host}/ws/detection${q}`);
     dashEventWs.onopen = () => {
@@ -1927,6 +2037,19 @@ function connectDashEventWs() {
             document.querySelectorAll('[data-m="presence"]').forEach((el) => { el.textContent = m.presenceActive ? 'Active' : 'None'; });
           }
         }
+        if (isFireTab && msg.type === 'fire_update') {
+          if (msg.newEvents?.length) prependEvents(msg.newEvents, msg.payload);
+          else if (msg.payload) refreshEventsOnly(msg.payload);
+          if (msg.payload?.fireMetrics && window.FireLive) {
+            const m = msg.payload.fireMetrics;
+            document.querySelectorAll('[data-m="current"]').forEach((el) => { el.textContent = m.current ?? 0; });
+            document.querySelectorAll('[data-m="peak"]').forEach((el) => { el.textContent = m.peakToday ?? 0; });
+            document.querySelectorAll('[data-m="fps"]').forEach((el) => { el.textContent = m.fps != null ? Number(m.fps).toFixed(1) : '—'; });
+            document.querySelectorAll('[data-m="inf"]').forEach((el) => { el.textContent = m.inferenceMs != null ? `${Math.round(m.inferenceMs)}ms` : '—'; });
+            document.querySelectorAll('[data-m="fire"]').forEach((el) => { el.textContent = m.fireCount ?? 0; });
+            document.querySelectorAll('[data-m="smoke"]').forEach((el) => { el.textContent = m.smokeCount ?? 0; });
+          }
+        }
         if (isFaceTab && msg.type === 'face_update') {
           if (msg.newEvents?.length) prependEvents(msg.newEvents, msg.payload);
           else if (msg.payload) refreshEventsOnly(msg.payload);
@@ -1945,7 +2068,7 @@ function connectDashEventWs() {
   }
 }
 
-window.DetectionTab = { reload: loadDetectionTab, refreshEventsOnly, prependEvents };
+window.DetectionTab = { reload: loadDetectionTab, refreshEventsOnly, prependEvents, onCameraChanged };
 
 function startRefresh() {
   if (isSubscriptionGatedTab) return;
@@ -1953,7 +2076,7 @@ function startRefresh() {
   connectDashEventWs();
   refreshTimer = setInterval(async () => {
     if (!slug || document.hidden) return;
-    if ((isPersonTab || isFaceTab) && dashWsConnected) return;
+    if (isLiveDetectionTab && dashWsConnected) return;
     try {
       const res = await fetch(sessionUrl(`/api/detection/${slug}`));
       if (!res.ok) return;
@@ -1963,6 +2086,8 @@ function startRefresh() {
       if (search) eventSearchQuery = search.value;
       if (isPersonTab && document.getElementById('personWorkbench')) {
         if (window.PersonLive?.refresh) window.PersonLive.refresh();
+      } else if (isFireTab && document.getElementById('fireWorkbench')) {
+        if (window.FireLive?.refresh) window.FireLive.refresh();
       } else if (isFaceTab && document.getElementById('faceWorkbench')) {
         /* face-live polls independently */
       } else {
@@ -1971,7 +2096,7 @@ function startRefresh() {
     } catch {
       /* ignore */
     }
-  }, isPersonTab || isFaceTab ? 30000 : 8000);
+  }, isLiveDetectionTab ? 30000 : 8000);
 }
 
 if (document.readyState === 'loading') {

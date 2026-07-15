@@ -287,11 +287,19 @@
         showToast('Add at least one receiver email first', true);
         return;
       }
+      const emailPatch = collectEmailPatch();
+      if (!emailPatch.senderEmail) {
+        showToast('Enter the Sender email (Gmail)', true);
+        return;
+      }
+      if (!config.channels.email.hasAppPassword && !emailPatch.appPassword) {
+        showToast('Enter the Google App password, then try again', true);
+        return;
+      }
       const btn = document.getElementById('alertEmailTest');
       if (btn) btn.disabled = true;
       try {
         // Save current form values first so test uses latest sender/app password.
-        const emailPatch = collectEmailPatch();
         const saveRes = await fetch(sessionUrl('/api/alert-configuration'), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },

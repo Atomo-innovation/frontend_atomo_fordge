@@ -28,6 +28,7 @@ const { validateCameraConfig } = require('./lib/camera-validation');
 const { getLiveViewPayload } = require('./lib/camera-analytics');
 const { fetchSystemStats, getLocalSystemStats, getCachedBoardStats } = require('./lib/local-system-stats');
 const personLive = require('./lib/person-live');
+const fireLive = require('./lib/fire-live');
 const faceLive = require('./lib/face-live');
 const faceStore = require('./lib/face-store');
 const faceBoardSync = require('./lib/face-board-sync');
@@ -561,6 +562,100 @@ app.patch('/api/detection/person/live/:cameraId/config', async (req, res) => {
   if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
   try {
     const result = await personLive.updateLiveConfig(req.params.cameraId, req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not update settings' });
+  }
+});
+
+// ── Fire & Smoke live ─────────────────────────────────────────
+app.post('/api/detection/fire-smoke/live/:cameraId/select', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.selectCamera(req.params.cameraId);
+    if (!result.ok) return res.status(404).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not select camera' });
+  }
+});
+
+app.post('/api/detection/fire-smoke/live/:cameraId/prewarm', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.prewarmWorker(req.params.cameraId);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not prewarm worker' });
+  }
+});
+
+app.post('/api/detection/fire-smoke/live/:cameraId/start', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.startLive(req.params.cameraId);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not start inference' });
+  }
+});
+
+app.post('/api/detection/fire-smoke/live/:cameraId/stop', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.stopLive(req.params.cameraId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not stop inference' });
+  }
+});
+
+app.post('/api/detection/fire-smoke/start-all', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.startAllLive();
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not start all cameras' });
+  }
+});
+
+app.get('/api/detection/fire-smoke/live/:cameraId/frame', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.getLiveFrame(req.params.cameraId);
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not load frame' });
+  }
+});
+
+app.post('/api/detection/fire-smoke/live/:cameraId/resync', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.resyncStream(req.params.cameraId);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    return res.json(result);
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not resync stream' });
+  }
+});
+
+app.patch('/api/detection/fire-smoke/live/:cameraId/config', async (req, res) => {
+  const sess = resolveSession(req);
+  if (!sess) return res.status(401).json({ error: 'You must be signed in.' });
+  try {
+    const result = await fireLive.updateLiveConfig(req.params.cameraId, req.body || {});
     return res.json(result);
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Could not update settings' });
@@ -1536,6 +1631,7 @@ app.delete('/api/cameras/:id', async (req, res) => {
 
   // Stop any live person/face loops for this camera first.
   try { await personLive.stopLive?.(req.params.id); } catch { /* ignore */ }
+  try { await fireLive.stopLive?.(req.params.id); } catch { /* ignore */ }
   try { await faceLive.stopLive?.(req.params.id); } catch { /* ignore */ }
 
   // Purge events (person/face/…) + danger zones + track state for this camera.
@@ -2163,17 +2259,10 @@ async function startServer() {
         });
         return;
       }
-      if (url.pathname === '/ws/person-live') {
+      if (url.pathname === '/ws/fire-live') {
         wss.handleUpgrade(req, socket, head, (ws) => {
           const cameraId = url.searchParams.get('cameraId');
-          personLive.addStreamClient(ws, cameraId);
-        });
-        return;
-      }
-      if (url.pathname === '/ws/face-live') {
-        wss.handleUpgrade(req, socket, head, (ws) => {
-          const cameraId = url.searchParams.get('cameraId');
-          faceLive.addStreamClient(ws, cameraId);
+          fireLive.addStreamClient(ws, cameraId);
         });
         return;
       }
