@@ -1,0 +1,119 @@
+{
+  "groups": [
+    {
+      "id": "employees",
+      "name": "Employees",
+      "builtin": true,
+      "color": "#10b981",
+      "description": "Staff and internal personnel"
+    },
+    {
+      "id": "visitors",
+      "name": "Visitors",
+      "builtin": true,
+      "color": "#3b82f6",
+      "description": "Temporary visitors and guests"
+    },
+    {
+      "id": "contractors",
+      "name": "Contractors",
+      "builtin": true,
+      "color": "#8b5cf6",
+      "description": "External contractors and vendors"
+    },
+    {
+      "id": "vip",
+      "name": "VIP",
+      "builtin": true,
+      "color": "#f59e0b",
+      "description": "VIP and executive access"
+    },
+    {
+      "id": "blacklist",
+      "name": "Blacklist",
+      "builtin": true,
+      "color": "#ef4444",
+      "description": "Restricted or banned individuals"
+    }
+  ],
+  "persons": [
+    {
+      "id": "f7ad688a-2704-4e7c-9999-f9afe6cc31c7",
+      "backendPersonId": "p_1ab93381",
+      "fullName": "mitesh",
+      "personId": "",
+      "groupId": "employees",
+      "role": "",
+      "contact": {
+        "email": "",
+        "phone": ""
+      },
+      "department": "",
+      "notes": "",
+      "profileImageUrl": "/api/face/persons/f7ad688a-2704-4e7c-9999-f9afe6cc31c7/image",
+      "authorizationStatus": "pending",
+      "createdAt": "2026-07-09T10:58:00.524Z",
+      "lastSeen": {
+        "at": "2026-07-13T13:29:09.736Z",
+        "cameraId": "fa1a827b-6fa1-4006-9ab9-0ca1f474c824",
+        "cameraName": "Office",
+        "location": "work station"
+      },
+      "embeddingCount": 8,
+      "enrolledAt": "2026-07-09T10:58:01.617Z",
+      "updatedAt": "2026-07-14T12:56:59.843Z"
+    },
+    {
+      "id": "4bd434a9-0178-4436-b6bb-6831a07caa79",
+      "backendPersonId": "p_e6881b74",
+      "fullName": "neha",
+      "personId": "",
+      "groupId": "employees",
+      "role": "",
+      "contact": {
+        "email": "",
+        "phone": ""
+      },
+      "department": "",
+      "notes": "",
+      "profileImageUrl": "/api/face/persons/4bd434a9-0178-4436-b6bb-6831a07caa79/image",
+      "authorizationStatus": "pending",
+      "createdAt": "2026-07-10T08:53:41.406Z",
+      "lastSeen": {
+        "at": "2026-07-13T13:28:37.653Z",
+        "cameraId": "fa1a827b-6fa1-4006-9ab9-0ca1f474c824",
+        "cameraName": "Office",
+        "location": "work station"
+      },
+      "embeddingCount": 2,
+      "enrolledAt": "2026-07-10T08:53:42.843Z",
+      "updatedAt": "2026-07-14T12:57:04.501Z"
+    },
+    {
+      "id": "fba04b16-40f2-4d6a-9688-9c9c3687d946",
+      "backendPersonId": "p_b1e2fb33",
+      "fullName": "mihir",
+      "personId": "",
+      "groupId": "employees",
+      "role": "",
+      "contact": {
+        "email": "",
+        "phone": ""
+      },
+      "department": "",
+      "notes": "",
+      "profileImageUrl": "/api/face/persons/fba04b16-40f2-4d6a-9688-9c9c3687d946/image",
+      "authorizationStatus": "pending",
+      "createdAt": "2026-07-11T06:05:10.124Z",
+      "lastSeen": {
+        "at": "2026-07-11T09:55:54.492Z",
+        "cameraId": "14356b50-f031-4007-9d1d-be58c92e8cb9",
+        "cameraName": "Mihir Solanki",
+        "location": "work station"
+      },
+      "embeddingCount": 1,
+      "enrolledAt": "2026-07-11T06:05:12.013Z",
+      "updatedAt": "2026-07-14T12:56:56.715Z"
+    }
+  ]
+}

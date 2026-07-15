@@ -1,0 +1,45 @@
+{
+  "channels": {
+    "email": {
+      "enabled": true,
+      "available": true,
+      "senderEmail": "smihir951@gmail.com",
+      "appPassword": "pqjphipcthstegki",
+      "recipients": [
+        "palneha1912@gmail.com"
+      ],
+      "events": {
+        "unknown-face-detected": false,
+        "blacklisted-person": false,
+        "unauthorized-person": false,
+        "vip-person": false,
+        "known-face-recognized": true
+      }
+    },
+    "whatsapp": {
+      "enabled": false,
+      "available": false,
+      "recipients": [],
+      "events": {
+        "unknown-face-detected": false,
+        "blacklisted-person": false,
+        "unauthorized-person": false,
+        "vip-person": false,
+        "known-face-recognized": true
+      }
+    },
+    "telegram": {
+      "enabled": false,
+      "available": false,
+      "recipients": [],
+      "events": {
+        "unknown-face-detected": false,
+        "blacklisted-person": false,
+        "unauthorized-person": false,
+        "vip-person": false,
+        "known-face-recognized": true
+      }
+    }
+  },
+  "updatedAt": "2026-07-13T05:57:05.221Z"
+}

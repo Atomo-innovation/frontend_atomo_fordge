@@ -1,0 +1,42 @@
+{
+  "cameras": [
+    {
+      "id": "3177fe24-ddec-4ea1-9f99-1f7fa29ace9b",
+      "status": "online",
+      "createdAt": "2026-07-15T08:47:38.020Z",
+      "name": "Mihir Solanki",
+      "type": "rtsp",
+      "rtspUrl": "rtsp://admin:admin12345@192.168.1.16:554/Streaming/Channels/101",
+      "username": "",
+      "ipAddress": "",
+      "port": "",
+      "location": "work station",
+      "zoneFloor": "4th floor",
+      "department": "security",
+      "group": "perimeter",
+      "resolution": "1920x1080",
+      "fpsLimit": 25,
+      "aiModels": [
+        "face-recog"
+      ],
+      "modelConfidence": {},
+      "recording": true,
+      "alertRules": [],
+      "validation": {
+        "resolution": "1920x1080",
+        "fps": 25,
+        "codec": "H.264",
+        "latencyMs": 162,
+        "hasAudio": true,
+        "reconnectOk": true,
+        "ip": null,
+        "port": null,
+        "type": "rtsp"
+      },
+      "backendId": "cam_4d9bf3d9",
+      "whepUrl": "http://localhost:8889/cam_4d9bf3d9/whep",
+      "hlsUrl": "http://192.168.1.20:8888/cam_4d9bf3d9/index.m3u8",
+      "localRtsp": "rtsp://192.168.1.20:8554/cam_4d9bf3d9"
+    }
+  ]
+}
