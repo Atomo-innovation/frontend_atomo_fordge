@@ -4100,6 +4100,31 @@ body.ov-modal-open {
   justify-content: center;
 }
 
+.ov-face-event-pro__img-badge.is-fire {
+  background: #dc2626;
+}
+
+.ov-face-event-pro--fire .ov-face-event-pro__visual {
+  padding: 16px 20px;
+  background: #0b1220;
+  align-items: center;
+  justify-content: center;
+}
+
+.ov-face-event-pro--fire .ov-face-event-pro__frame {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #020617;
+}
+
+.ov-face-event-pro--fire .ov-face-event-pro__img {
+  object-fit: contain;
+  object-position: center center;
+  background: #020617;
+}
+
 .ov-face-event-pro__details {
   padding: 22px 24px 24px 8px;
   display: flex;

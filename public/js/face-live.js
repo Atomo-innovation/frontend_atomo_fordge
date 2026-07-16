@@ -1869,6 +1869,7 @@
       document.querySelectorAll('.ov-cam-tile-clickable').forEach((tile) => {
         tile.classList.toggle('is-selected', tile.dataset.id === cameraId);
       });
+      if (window.DetectionTab?.onCameraChanged) window.DetectionTab.onCameraChanged();
       return;
     }
 
@@ -1939,7 +1940,7 @@
     startPolling();
     await pollFrame();
     window.CameraManagement?.refreshStreamStates?.();
-    if (window.DetectionTab?.reload) window.DetectionTab.reload();
+    if (window.DetectionTab?.onCameraChanged) window.DetectionTab.onCameraChanged();
   }
 
   async function initFromPayload(detPayload) {
